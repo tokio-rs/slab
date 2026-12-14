@@ -41,7 +41,9 @@ where
         A: MapAccess<'de>,
     {
         // The hint comes from the input, don't let it pick the allocation size.
-        let max = 1024 * 1024 / cmp::max(mem::size_of::<Entry<T>>(), 1);
+        // The cast yields 0 on 16-bit targets, i.e. no preallocation there.
+        const MAX_PREALLOC_BYTES: usize = (1024 * 1024_u32) as usize;
+        let max = MAX_PREALLOC_BYTES / cmp::max(mem::size_of::<Entry<T>>(), 1);
         let mut builder = Builder::with_capacity(cmp::min(map.size_hint().unwrap_or(0), max));
 
         while let Some((key, value)) = map.next_entry()? {
