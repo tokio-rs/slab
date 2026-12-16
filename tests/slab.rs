@@ -756,6 +756,72 @@ fn clone_from() {
 }
 
 #[test]
+fn clone_from_handles_clone_panic() {
+    #[derive(Default)]
+    struct Value {
+        panic_on_clone: bool,
+        panic_on_drop: bool,
+    }
+    impl Clone for Value {
+        fn clone(&self) -> Self {
+            assert!(!self.panic_on_clone, "test");
+            Value::default()
+        }
+    }
+    impl Drop for Value {
+        fn drop(&mut self) {
+            assert!(!self.panic_on_drop, "test");
+        }
+    }
+
+    let mut src = Slab::new();
+    for _ in 0..3 {
+        src.insert(Value::default());
+    }
+    src.remove(0);
+    src[2].panic_on_clone = true;
+
+    let mut dst = Slab::new();
+    for _ in 0..4 {
+        dst.insert(Value::default());
+    }
+    // Not overwritten yet when the clone panics. Dropping it during the
+    // unwind would be a double panic.
+    dst[2].panic_on_drop = true;
+
+    let result = catch_unwind(AssertUnwindSafe(|| dst.clone_from(&src)));
+    assert!(result.is_err());
+    dst[2].panic_on_drop = false;
+    assert_eq!(dst.len(), 2);
+    assert_eq!(dst.iter().count(), 2);
+    assert_eq!(dst.insert(Value::default()), 0);
+    assert_eq!(dst.insert(Value::default()), 3);
+    assert_eq!(dst.len(), 4);
+}
+
+#[test]
+fn clear_handles_drop_panic() {
+    struct PanicOnDrop(bool);
+    impl Drop for PanicOnDrop {
+        fn drop(&mut self) {
+            assert!(!self.0, "test");
+        }
+    }
+
+    let mut slab = Slab::new();
+    let key = slab.insert(PanicOnDrop(false));
+    slab.insert(PanicOnDrop(true));
+    slab.insert(PanicOnDrop(false));
+    slab.remove(key);
+
+    let result = catch_unwind(AssertUnwindSafe(|| slab.clear()));
+    assert!(result.is_err());
+    assert_eq!(slab.len(), 0);
+    assert_eq!(slab.insert(PanicOnDrop(false)), 0);
+    assert_eq!(slab.len(), 1);
+}
+
+#[test]
 fn get_disjoint_mut() {
     let mut slab = Slab::from_iter((0..5).enumerate());
     slab.remove(1);

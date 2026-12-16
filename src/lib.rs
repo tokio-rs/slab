@@ -166,9 +166,22 @@ where
     }
 
     fn clone_from(&mut self, source: &Self) {
-        self.entries.clone_from(&source.entries);
-        self.len = source.len;
-        self.next = source.next;
+        // If `T::clone` panics, `entries` is left half overwritten and no
+        // longer matches `len`/`next`, so recompute them. Don't drop any
+        // entries here, a second panic while unwinding would abort.
+        struct RepairOnUnwind<'a, T>(&'a mut Slab<T>);
+        impl<T> Drop for RepairOnUnwind<'_, T> {
+            fn drop(&mut self) {
+                let entries = self.0.entries.iter();
+                self.0.len = entries.filter(|e| matches!(e, Entry::Occupied(_))).count();
+                self.0.recreate_vacant_list();
+            }
+        }
+        let guard = RepairOnUnwind(self);
+        guard.0.entries.clone_from(&source.entries);
+        guard.0.len = source.len;
+        guard.0.next = source.next;
+        mem::forget(guard);
     }
 }
 
@@ -619,9 +632,10 @@ impl<T> Slab<T> {
     /// assert!(slab.is_empty());
     /// ```
     pub fn clear(&mut self) {
-        self.entries.clear();
+        // Reset first, a panicking `Drop` must not leave a stale `len`.
         self.len = 0;
         self.next = 0;
+        self.entries.clear();
     }
 
     /// Return the number of stored values.
