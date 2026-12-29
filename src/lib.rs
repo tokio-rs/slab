@@ -891,6 +891,11 @@ impl<T> Slab<T> {
     ///
     /// The key must be within bounds.
     ///
+    /// # Panics
+    ///
+    /// Panics if the slot at `key` is vacant (i.e., `key` does not refer to an
+    /// occupied entry, such as after removal).
+    ///
     /// # Examples
     ///
     /// ```
@@ -919,6 +924,11 @@ impl<T> Slab<T> {
     /// # Safety
     ///
     /// The key must be within bounds.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the slot at `key` is vacant (i.e., `key` does not refer to an
+    /// occupied entry, such as after removal).
     ///
     /// # Examples
     ///
@@ -953,6 +963,11 @@ impl<T> Slab<T> {
     ///
     /// - Both keys must be within bounds.
     /// - The condition `key1 != key2` must hold.
+    ///
+    /// # Panics
+    ///
+    /// Panics if either slot at `key1` or `key2` is vacant (i.e., does not
+    /// refer to an occupied entry, such as after removal).
     ///
     /// # Examples
     ///
