@@ -528,7 +528,8 @@ impl<T> Slab<T> {
     /// new key respectively.
     /// In case changing the key for one element turns out not to be possible,
     /// the move can be cancelled by returning `false` from the closure.
-    /// In that case no further attempts at relocating elements is made.
+    /// In that case no further attempts at relocating elements are made, but
+    /// moves that have already been completed are not undone.
     /// If the closure unwinds, the slab will be left in a consistent state,
     /// but the value that the closure panicked on might be removed.
     ///
@@ -549,7 +550,7 @@ impl<T> Slab<T> {
     /// assert!(slab.capacity() >= 2 && slab.capacity() < 10);
     /// ```
     ///
-    /// The value is not moved when the closure returns `Err`:
+    /// The value is not moved when the closure returns `false`:
     ///
     /// ```
     /// # use slab::*;
