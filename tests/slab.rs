@@ -157,6 +157,26 @@ fn key_of_zst() {
 }
 
 #[test]
+fn key_of_zst_high_alignment() {
+    #[repr(align(16))]
+    struct Align16;
+
+    let mut slab = Slab::new();
+    let first = slab.insert(Align16);
+    let second = slab.insert(Align16);
+    let third = slab.insert(Align16);
+    assert_eq!(slab.key_of(&slab[first]), first);
+    assert_eq!(slab.key_of(&slab[second]), second);
+    assert_eq!(slab.key_of(&slab[third]), third);
+
+    let mut slab: Slab<[u128; 0]> = Slab::new();
+    let first = slab.insert([]);
+    let second = slab.insert([]);
+    assert_eq!(slab.key_of(&slab[first]), first);
+    assert_eq!(slab.key_of(&slab[second]), second);
+}
+
+#[test]
 fn reserve_does_not_allocate_if_available() {
     let mut slab = Slab::with_capacity(10);
     let mut keys = vec![];
