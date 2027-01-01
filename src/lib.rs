@@ -1021,7 +1021,16 @@ impl<T> Slab<T> {
         let element_ptr = present_element as *const T as usize;
         let base_ptr = self.entries.as_ptr() as usize;
         // Use wrapping subtraction in case the reference is bad
-        let byte_offset = element_ptr.wrapping_sub(base_ptr);
+        let mut byte_offset = element_ptr.wrapping_sub(base_ptr);
+        if mem::size_of::<T>() == 0 && mem::align_of::<T>() > mem::align_of::<usize>() {
+            // A zero-sized value whose alignment exceeds that of the vacant
+            // slot's `usize` is placed at the very end of its entry, one
+            // entry past where the division below would put it. Shift it
+            // back into its own entry. (A non-zero-sized value cannot sit
+            // there, and a less-aligned zero-sized value sits strictly
+            // inside its entry, so neither needs this.)
+            byte_offset = byte_offset.wrapping_sub(mem::size_of::<Entry<T>>());
+        }
         // The division rounds away any offset of T inside Entry
         // The size of Entry<T> is never zero even if T is due to Vacant(usize)
         let key = byte_offset / mem::size_of::<Entry<T>>();
